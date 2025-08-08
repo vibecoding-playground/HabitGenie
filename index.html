@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HabitGenie - AI 기반 개인 습관 형성 코치</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            color: #4a5568;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header .subtitle {
+            color: #718096;
+            font-size: 1.2em;
+        }
+
+        .add-habit-form {
+            background: #f7fafc;
+            padding: 25px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            border: 2px solid #e2e8f0;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #4a5568;
+        }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 14px;
+        }
+
+        .habit-list {
+            margin-bottom: 30px;
+        }
+
+        .habit-card {
+            background: white;
+            border: 2px solid #e2e8f0;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .habit-card:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        .habit-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .habit-name {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        .difficulty-badge {
+            background: #fef2f2;
+            color: #e53e3e;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+        }
+
+        .habit-stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #4299e1;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #718096;
+        }
+
+        .habit-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #f56565 0%, #e53e3e 100%);
+        }
+
+        .insights-section {
+            background: #f0fff4;
+            border: 2px solid #9ae6b4;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+
+        .insights-title {
+            color: #276749;
+            font-size: 1.4em;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .insight-item {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            border-left: 4px solid #48bb78;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #718096;
+        }
+
+        .empty-state h3 {
+            margin-bottom: 10px;
+            color: #4a5568;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            transition: width 0.5s ease;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+        }
+
+        .modal-content {
+            position: relative;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 500px;
+            width: 90%;
+        }
+
+        .close {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 30px;
+            cursor: pointer;
+            color: #718096;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+            
+            .habit-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            
+            .habit-stats {
+                justify-content: space-around;
+            }
+            
+            .habit-actions {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧞‍♂️ HabitGenie</h1>
+            <p class="subtitle">AI가 도와주는 개인 맞춤 습관 형성 코치</p>
+        </div>
+
+        <!-- 습관 추가 폼 -->
+        <div class="add-habit-form">
+            <h3 style="margin-bottom: 20px; color: #4a5568;">새 습관 추가하기</h3>
+            <form id="habitForm">
+                <div class="form-group">
+                    <label for="habitName">습관 이름</label>
+                    <input type="text" id="habitName" placeholder="예: 매일 30분 운동하기" required>
+                </div>
+                <div class="form-group">
+                    <label for="habitDescription">설명 (선택사항)</label>
+                    <textarea id="habitDescription" rows="2" placeholder="습관에 대한 간단한 설명"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="habitCategory">카테고리</label>
+                    <select id="habitCategory" required>
+                        <option value="">선택해주세요</option>
+                        <option value="health">건강</option>
+                        <option value="productivity">생산성</option>
+                        <option value="learning">학습</option>
+                        <option value="social">사회생활</option>
+                        <option value="mindfulness">마음챙김</option>
+                        <option value="other">기타</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="habitDifficulty">난이도 (1=매우 쉬움, 5=매우 어려움)</label>
+                    <select id="habitDifficulty" required>
+                        <option value="1">1 - 매우 쉬움</option>
+                        <option value="2">2 - 쉬움</option>
+                        <option value="3" selected>3 - 보통</option>
+                        <option value="4">4 - 어려움</option>
+                        <option value="5">5 - 매우 어려움</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn">습관 추가하기</button>
+            </form>
+        </div>
+
+        <!-- AI 인사이트 섹션 -->
+        <div class="insights-section" id="insightsSection" style="display: none;">
+            <h3 class="insights-title">🤖 AI 인사이트</h3>
+            <div id="insightsList"></div>
+        </div>
+
+        <!-- 습관 목록 -->
+        <div class="habit-list">
+            <h3 style="margin-bottom: 20px; color: #4a5568;">내 습관들</h3>
+            <div id="habitsList"></div>
+        </div>
+    </div>
+
+    <!-- 체크인 모달 -->
+    <div id="checkinModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h3 style="margin-bottom: 20px;">오늘의 체크인</h3>
+            <form id="checkinForm">
+                <div class="form-group">
+                    <label for="checkinMood">오늘 기분은 어떠셨나요?</label>
+                    <select id="checkinMood">
+                        <option value="1">😢 매우 안 좋음</option>
+                        <option value="2">😕 안 좋음</option>
+                        <option value="3" selected>😐 보통</option>
+                        <option value="4">😊 좋음</option>
+                        <option value="5">😄 매우 좋음</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="checkinNote">메모 (선택사항)</label>
+                    <textarea id="checkinNote" rows="3" placeholder="오늘 습관을 수행하면서 느낀 점이나 특별한 상황"></textarea>
+                </div>
+                <button type="submit" class="btn">체크인 완료</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 전역 변수
+        let habits = [];
+        let habitEntries = [];
+        let currentCheckinHabitId = null;
+
+        // 상수 정의
+        const STORAGE_KEY_HABITS = 'habitgenie_habits';
+        const STORAGE_KEY_ENTRIES = 'habitgenie_entries';
+        const DIFFICULTY_LABELS = {
+            1: '매우 쉬움',
+            2: '쉬움', 
+            3: '보통',
+            4: '어려움',
+            5: '매우 어려움'
+        };
+
+        const MOTIVATION_MESSAGES = [
+            "훌륭해요! 꾸준한 노력이 결실을 맺고 있습니다! 🎉",
+            "대단합니다! 이런 일관성이 성공의 비결입니다! ⭐",
+            "좋습니다! 이 습관을 계속 이어가세요! 💪",
+            "완벽해요! 당신의 의지력이 정말 대단합니다! 🔥",
+            "멋져요! 작은 변화가 큰 결과를 만들고 있습니다! 🚀"
+        ];
+
+        const AI_INSIGHTS = [
+            "연속 3일 이상 성공한 습관들의 공통점: 아침 시간대 실행",
+            "주말 성공률이 평일보다 낮습니다. 주말 계획을 세워보세요",
+            "기분이 좋은 날의 습관 성공률이 25% 높습니다",
+            "짧고 간단한 습관일수록 장기간 지속되는 경향이 있습니다"
+        ];
+
+        // DOM 요소 참조
+        const habitForm = document.getElementById('habitForm');
+        const habitsList = document.getElementById('habitsList');
+        const checkinModal = document.getElementById('checkinModal');
+        const checkinForm = document.getElementById('checkinForm');
+        const insightsSection = document.getElementById('insightsSection');
+        const insightsList = document.getElementById('insightsList');
+
+        // 초기화
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+            renderHabits();
+            updateInsights();
+            
+            // 이벤트 리스너 등록
+            habitForm.addEventListener('submit', handleAddHabit);
+            checkinForm.addEventListener('submit', handleCheckin);
+            
+            // 모달 닫기
+            document.querySelector('.close').addEventListener('click', closeModal);
+            window.addEventListener('click', function(event) {
+                if (event.target === checkinModal) {
+                    closeModal();
+                }
+            });
+        });
+
+        // 데이터 로드
+        function loadData() {
+            const savedHabits = localStorage.getItem(STORAGE_KEY_HABITS);
+            const savedEntries = localStorage.getItem(STORAGE_KEY_ENTRIES);
+            
+            if (savedHabits) {
+                habits = JSON.parse(savedHabits);
+            }
+            
+            if (savedEntries) {
+                habitEntries = JSON.parse(savedEntries);
+            }
+        }
+
+        // 데이터 저장
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY_HABITS, JSON.stringify(habits));
+            localStorage.setItem(STORAGE_KEY_ENTRIES, JSON.stringify(habitEntries));
+        }
+
+        // 습관 추가
+        function handleAddHabit(event) {
+            event.preventDefault();
+            
+            const name = document.getElementById('habitName').value.trim();
+            const description = document.getElementById('habitDescription').value.trim();
+            const category = document.getElementById('habitCategory').value;
+            const difficulty = parseInt(document.getElementById('habitDifficulty').value);
+            
+            if (!name || !category) {
+                alert('습관 이름과 카테고리를 모두 입력해주세요.');
+                return;
+            }
+            
+            const habit = {
+                id: Date.now().toString(),
+                name: name,
+                description: description,
+                category: category,
+                difficulty: difficulty,
+                createdAt: new Date().toISOString(),
+                targetFrequency: 'daily'
+            };
+            
+            habits.push(habit);
+            saveData();
+            renderHabits();
+            updateInsights();
+            
+            // 폼 초기화
+            habitForm.reset();
+            document.getElementById('habitDifficulty').value = '3';
+            
+            showNotification('새 습관이 추가되었습니다! 🎉');
+        }
+
+        // 습관 목록 렌더링
+        function renderHabits() {
+            if (habits.length === 0) {
+                habitsList.innerHTML = `
+                    <div class="empty-state">
+                        <h3>아직 습관이 없습니다</h3>
+                        <p>첫 번째 습관을 추가해보세요!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            habitsList.innerHTML = habits.map(habit => {
+                const stats = getHabitStats(habit.id);
+                const todayCompleted = isTodayCompleted(habit.id);
+                
+                return `
+                    <div class="habit-card">
+                        <div class="habit-header">
+                            <div class="habit-name">${habit.name}</div>
+                            <div class="difficulty-badge">난이도: ${DIFFICULTY_LABELS[habit.difficulty]}</div>
+                        </div>
+                        
+                        ${habit.description ? `<p style="color: #718096; margin-bottom: 15px;">${habit.description}</p>` : ''}
+                        
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${Math.min(stats.weeklySuccessRate * 100, 100)}%"></div>
+                        </div>
+                        
+                        <div class="habit-stats">
+                            <div class="stat">
+                                <div class="stat-value">${stats.currentStreak}</div>
+                                <div class="stat-label">현재 연속</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-value">${stats.longestStreak}</div>
+                                <div class="stat-label">최고 연속</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-value">${Math.round(stats.weeklySuccessRate * 100)}%</div>
+                                <div class="stat-label">주간 성공률</div>
+                            </div>
+                        </div>
+                        
+                        <div class="habit-actions">
+                            ${!todayCompleted ? 
+                                `<button class="btn btn-success btn-small" onclick="openCheckinModal('${habit.id}')">✅ 완료</button>` : 
+                                `<button class="btn btn-small" disabled>✅ 완료됨</button>`
+                            }
+                            <button class="btn btn-danger btn-small" onclick="deleteHabit('${habit.id}')">🗑️ 삭제</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 습관 통계 계산
+        function getHabitStats(habitId) {
+            const entries = habitEntries.filter(entry => entry.habitId === habitId);
+            const today = new Date().toISOString().split('T')[0];
+            const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+            
+            // 현재 연속 성공 계산
+            let currentStreak = 0;
+            let checkDate = new Date();
+            
+            while (true) {
+                const dateStr = checkDate.toISOString().split('T')[0];
+                const entry = entries.find(e => e.date === dateStr && e.completed);
+                
+                if (!entry) break;
+                
+                currentStreak++;
+                checkDate.setDate(checkDate.getDate() - 1);
+            }
+            
+            // 최고 연속 성공 계산
+            let longestStreak = 0;
+            let tempStreak = 0;
+            
+            entries.sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            for (let i = 0; i < entries.length; i++) {
+                if (entries[i].completed) {
+                    tempStreak++;
+                    longestStreak = Math.max(longestStreak, tempStreak);
+                } else {
+                    tempStreak = 0;
+                }
+            }
+            
+            // 주간 성공률 계산
+            const weeklyEntries = entries.filter(entry => entry.date >= oneWeekAgo && entry.date <= today);
+            const weeklySuccessRate = weeklyEntries.length > 0 ? 
+                weeklyEntries.filter(entry => entry.completed).length / 7 : 0;
+            
+            return {
+                currentStreak,
+                longestStreak,
+                weeklySuccessRate: Math.min(weeklySuccessRate, 1)
+            };
+        }
+
+        // 오늘 완료 여부 확인
+        function isTodayCompleted(habitId) {
+            const today = new Date().toISOString().split('T')[0];
+            return habitEntries.some(entry => 
+                entry.habitId === habitId && 
+                entry.date === today && 
+                entry.completed
+            );
+        }
+
+        // 체크인 모달 열기
+        function openCheckinModal(habitId) {
+            currentCheckinHabitId = habitId;
+            checkinModal.style.display = 'block';
+        }
+
+        // 모달 닫기
+        function closeModal() {
+            checkinModal.style.display = 'none';
+            currentCheckinHabitId = null;
+            checkinForm.reset();
+            document.getElementById('checkinMood').value = '3';
+        }
+
+        // 체크인 처리
+        function handleCheckin(event) {
+            event.preventDefault();
+            
+            if (!currentCheckinHabitId) return;
+            
+            const mood = parseInt(document.getElementById('checkinMood').value);
+            const note = document.getElementById('checkinNote').value.trim();
+            const today = new Date().toISOString().split('T')[0];
+            
+            // 이미 오늘 완료했는지 확인
+            const existingEntry = habitEntries.find(entry => 
+                entry.habitId === currentCheckinHabitId && entry.date === today
+            );
+            
+            if (existingEntry) {
+                existingEntry.completed = true;
+                existingEntry.mood = mood;
+                existingEntry.note = note;
+            } else {
+                const entry = {
+                    habitId: currentCheckinHabitId,
+                    date: today,
+                    completed: true,
+                    mood: mood,
+                    note: note,
+                    timestamp: new Date().toISOString()
+                };
+                
+                habitEntries.push(entry);
+            }
+            
+            saveData();
+            renderHabits();
+            updateInsights();
+            closeModal();
+            
+            // 랜덤 동기부여 메시지 표시
+            const randomMessage = MOTIVATION_MESSAGES[Math.floor(Math.random() * MOTIVATION_MESSAGES.length)];
+            showNotification(randomMessage);
+        }
+
+        // 습관 삭제
+        function deleteHabit(habitId) {
+            if (!confirm('정말로 이 습관을 삭제하시겠습니까?')) return;
+            
+            habits = habits.filter(habit => habit.id !== habitId);
+            habitEntries = habitEntries.filter(entry => entry.habitId !== habitId);
+            
+            saveData();
+            renderHabits();
+            updateInsights();
+            
+            showNotification('습관이 삭제되었습니다.');
+        }
+
+        // AI 인사이트 업데이트
+        function updateInsights() {
+            if (habits.length === 0) {
+                insightsSection.style.display = 'none';
+                return;
+            }
+            
+            insightsSection.style.display = 'block';
+            
+            // 간단한 AI 인사이트 생성
+            const insights = generateInsights();
+            
+            insightsList.innerHTML = insights.map(insight => `
+                <div class="insight-item">
+                    <strong>💡 ${insight.title}</strong><br>
+                    <span style="color: #718096;">${insight.description}</span>
+                </div>
+            `).join('');
+        }
+
+        // 인사이트 생성 (간단한 규칙 기반)
+        function generateInsights() {
+            const insights = [];
+            
+            if (habits.length > 0) {
+                // 전체 성공률 계산
+                const totalStats = habits.map(habit => getHabitStats(habit.id));
+                const avgSuccessRate = totalStats.reduce((sum, stats) => sum + stats.weeklySuccessRate, 0) / totalStats.length;
+                
+                if (avgSuccessRate > 0.7) {
+                    insights.push({
+                        title: "훌륭한 성과!",
+                        description: `이번 주 평균 성공률이 ${Math.round(avgSuccessRate * 100)}%입니다. 정말 대단해요!`
+                    });
+                } else if (avgSuccessRate < 0.3) {
+                    insights.push({
+                        title: "개선이 필요해요",
+                        description: "습관의 난이도를 낮추거나, 더 작은 단위로 시작해보세요."
+                    });
+                }
+                
+                // 연속 성공 분석
+                const maxStreak = Math.max(...totalStats.map(stats => stats.currentStreak));
+                if (maxStreak >= 7) {
+                    insights.push({
+                        title: "연속 성공 달성!",
+                        description: `${maxStreak}일 연속 성공! 이 습관이 완전히 자리잡고 있어요.`
+                    });
+                }
+                
+                // 카테고리 분석
+                const categories = [...new Set(habits.map(habit => habit.category))];
+                if (categories.length > 2) {
+                    insights.push({
+                        title: "다양한 영역의 성장",
+                        description: `${categories.length}가지 카테고리의 습관을 관리하고 있어요. 균형잡힌 성장이에요!`
+                    });
+                }
+            }
+            
+            // 기본 팁 추가
+            if (insights.length < 2) {
+                const randomTip = AI_INSIGHTS[Math.floor(Math.random() * AI_INSIGHTS.length)];
+                insights.push({
+                    title: "AI 팁",
+                    description: randomTip
+                });
+            }
+            
+            return insights;
+        }
+
+        // 알림 메시지 표시
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: #48bb78;
+                color: white;
+                padding: 15px 25px;
+                border-radius: 10px;
+                z-index: 1001;
+                box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+                animation: slideIn 0.3s ease;
+            `;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            // 3초 후 제거
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease';
+                setTimeout(() => {
+                    document.body.removeChild(notification);
+                }, 300);
+            }, 3000);
+        }
+
+        // CSS 애니메이션 추가
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(100%); opacity: 0; }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
