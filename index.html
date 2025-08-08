@@ -326,7 +326,14 @@
 
         <!-- 습관 목록 -->
         <div class="habit-list">
-            <h3 style="margin-bottom: 20px; color: #4a5568;">내 습관들</h3>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h3 style="color: #4a5568; margin: 0;">내 습관들</h3>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn btn-small" onclick="exportData()">📤 내보내기</button>
+                    <button class="btn btn-small" onclick="document.getElementById('importFile').click()">📥 가져오기</button>
+                    <input type="file" id="importFile" accept=".json" style="display: none;" onchange="importData(event)">
+                </div>
+            </div>
             <div id="habitsList"></div>
         </div>
     </div>
@@ -520,6 +527,7 @@
                                 `<button class="btn btn-success btn-small" onclick="openCheckinModal('${habit.id}')">✅ 완료</button>` : 
                                 `<button class="btn btn-small" disabled>✅ 완료됨</button>`
                             }
+                            <button class="btn btn-small" onclick="editHabit('${habit.id}')">✏️ 편집</button>
                             <button class="btn btn-danger btn-small" onclick="deleteHabit('${habit.id}')">🗑️ 삭제</button>
                         </div>
                     </div>
@@ -716,6 +724,40 @@
             return categoryMessages[habit.category] || MOTIVATION_MESSAGES[Math.floor(Math.random() * MOTIVATION_MESSAGES.length)];
         }
 
+        // 습관 편집
+        function editHabit(habitId) {
+            const habit = habits.find(h => h.id === habitId);
+            if (!habit) return;
+            
+            const newName = prompt('습관 이름을 수정하세요:', habit.name);
+            if (!newName || newName.trim() === '') return;
+            
+            const newDescription = prompt('설명을 수정하세요 (선택사항):', habit.description || '');
+            
+            const newCategory = prompt('카테고리를 입력하세요 (health/productivity/learning/social/mindfulness/other):', habit.category);
+            if (!['health', 'productivity', 'learning', 'social', 'mindfulness', 'other'].includes(newCategory)) {
+                alert('올바른 카테고리를 입력해주세요.');
+                return;
+            }
+            
+            const newDifficulty = parseInt(prompt('난이도를 입력하세요 (1-5):', habit.difficulty));
+            if (isNaN(newDifficulty) || newDifficulty < 1 || newDifficulty > 5) {
+                alert('올바른 난이도를 입력해주세요 (1-5).');
+                return;
+            }
+            
+            habit.name = newName.trim();
+            habit.description = newDescription.trim();
+            habit.category = newCategory;
+            habit.difficulty = newDifficulty;
+            
+            saveData();
+            renderHabits();
+            updateInsights();
+            
+            showNotification('습관이 수정되었습니다! ✏️');
+        }
+
         // 습관 삭제
         function deleteHabit(habitId) {
             if (!confirm('정말로 이 습관을 삭제하시겠습니까?')) return;
@@ -728,6 +770,63 @@
             updateInsights();
             
             showNotification('습관이 삭제되었습니다.');
+        }
+
+        // 데이터 내보내기
+        function exportData() {
+            const data = {
+                habits: habits,
+                habitEntries: habitEntries,
+                exportDate: new Date().toISOString(),
+                version: '1.0'
+            };
+            
+            const dataStr = JSON.stringify(data, null, 2);
+            const dataBlob = new Blob([dataStr], {type: 'application/json'});
+            
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(dataBlob);
+            link.download = `habit-genie-backup-${new Date().toISOString().split('T')[0]}.json`;
+            link.click();
+            
+            showNotification('데이터가 내보내기되었습니다! 📤');
+        }
+
+        // 데이터 가져오기
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    
+                    if (!data.habits || !data.habitEntries) {
+                        alert('올바른 HabitGenie 백업 파일이 아닙니다.');
+                        return;
+                    }
+                    
+                    if (!confirm('기존 데이터가 모두 대체됩니다. 계속하시겠습니까?')) {
+                        return;
+                    }
+                    
+                    habits = data.habits;
+                    habitEntries = data.habitEntries;
+                    
+                    saveData();
+                    renderHabits();
+                    updateInsights();
+                    
+                    showNotification(`데이터가 가져오기되었습니다! 습관 ${habits.length}개, 기록 ${habitEntries.length}개가 복원되었습니다. 📥`);
+                    
+                } catch (error) {
+                    alert('파일을 읽는 중 오류가 발생했습니다. 올바른 JSON 파일인지 확인해주세요.');
+                }
+            };
+            
+            reader.readAsText(file);
+            event.target.value = ''; // 파일 입력 초기화
         }
 
         // AI 인사이트 업데이트
@@ -847,6 +946,8 @@
                 }
             }
             
+            if (Object.keys(daySuccessRates).length === 0) return insights;
+            
             const bestDay = Object.keys(daySuccessRates).reduce((a, b) => 
                 daySuccessRates[a] > daySuccessRates[b] ? a : b);
             const worstDay = Object.keys(daySuccessRates).reduce((a, b) => 
@@ -891,7 +992,10 @@
             });
             
             // 가장 높은 상관관계 찾기
-            const maxCorrelation = Math.max(...Object.values(sameDayCompletions));
+            const correlationValues = Object.values(sameDayCompletions);
+            if (correlationValues.length === 0) return insights;
+            
+            const maxCorrelation = Math.max(...correlationValues);
             if (maxCorrelation >= 5) {
                 const bestPair = Object.keys(sameDayCompletions).find(key => sameDayCompletions[key] === maxCorrelation);
                 const [habit1Id, habit2Id] = bestPair.split('-');
