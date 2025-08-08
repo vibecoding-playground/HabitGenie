@@ -630,14 +630,90 @@
                 habitEntries.push(entry);
             }
             
+            // 적응형 난이도 조절 실행
+            adaptiveDifficultyAdjustment(currentCheckinHabitId);
+            
             saveData();
             renderHabits();
             updateInsights();
             closeModal();
             
-            // 랜덤 동기부여 메시지 표시
-            const randomMessage = MOTIVATION_MESSAGES[Math.floor(Math.random() * MOTIVATION_MESSAGES.length)];
-            showNotification(randomMessage);
+            // 개인화된 동기부여 메시지 생성
+            const personalizedMessage = generatePersonalizedMotivation(currentCheckinHabitId);
+            showNotification(personalizedMessage);
+        }
+
+        // 적응형 난이도 조절 시스템
+        function adaptiveDifficultyAdjustment(habitId) {
+            const habit = habits.find(h => h.id === habitId);
+            if (!habit) return;
+            
+            const stats = getHabitStats(habitId);
+            const recentEntries = habitEntries
+                .filter(entry => entry.habitId === habitId)
+                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                .slice(0, 14); // 최근 2주
+                
+            if (recentEntries.length < 7) return; // 데이터가 충분하지 않음
+            
+            const recentSuccessRate = recentEntries.filter(entry => entry.completed).length / recentEntries.length;
+            const currentDifficulty = habit.difficulty;
+            
+            // 성공률이 너무 높으면 (90% 이상) 난이도 증가 제안
+            if (recentSuccessRate >= 0.9 && currentDifficulty < 5 && stats.currentStreak >= 7) {
+                const newDifficulty = Math.min(5, currentDifficulty + 1);
+                habit.difficulty = newDifficulty;
+                
+                showNotification(`🚀 "${habit.name}" 습관이 완전히 자리잡았어요! 난이도를 ${DIFFICULTY_LABELS[newDifficulty]}로 높여서 더 큰 도전을 해보세요!`);
+            }
+            // 성공률이 너무 낮으면 (30% 이하) 난이도 감소 제안
+            else if (recentSuccessRate <= 0.3 && currentDifficulty > 1) {
+                const newDifficulty = Math.max(1, currentDifficulty - 1);
+                habit.difficulty = newDifficulty;
+                
+                showNotification(`💡 "${habit.name}" 습관의 난이도를 ${DIFFICULTY_LABELS[newDifficulty]}로 조정했어요. 작은 단계부터 다시 시작해봐요!`);
+            }
+        }
+
+        // 개인화된 동기부여 메시지 생성
+        function generatePersonalizedMotivation(habitId) {
+            const habit = habits.find(h => h.id === habitId);
+            const stats = getHabitStats(habitId);
+            const recentMoodEntries = habitEntries
+                .filter(entry => entry.habitId === habitId && entry.mood)
+                .slice(-5);
+                
+            // 연속 성공 기반 메시지
+            if (stats.currentStreak >= 21) {
+                return `🏆 ${stats.currentStreak}일 연속! "${habit.name}"이 완전히 당신의 일부가 되었어요!`;
+            } else if (stats.currentStreak >= 7) {
+                return `🔥 ${stats.currentStreak}일 연속! 습관 형성의 핵심 단계를 지나고 있어요!`;
+            } else if (stats.currentStreak >= 3) {
+                return `💪 ${stats.currentStreak}일 연속! 좋은 흐름을 만들고 있어요!`;
+            }
+            
+            // 기분 기반 메시지
+            if (recentMoodEntries.length >= 3) {
+                const avgMood = recentMoodEntries.reduce((sum, entry) => sum + entry.mood, 0) / recentMoodEntries.length;
+                
+                if (avgMood >= 4) {
+                    return `😄 기분 좋은 상태에서 "${habit.name}"을 실행하니 더 쉽게 느껴지죠? 이런 긍정적 에너지를 계속 유지해봐요!`;
+                } else if (avgMood <= 2) {
+                    return `🌈 힘든 상황에서도 "${habit.name}"을 지키고 있다니, 정말 대단한 의지력이에요! 작은 승리가 큰 변화를 만들어요.`;
+                }
+            }
+            
+            // 카테고리별 메시지
+            const categoryMessages = {
+                health: `💚 건강한 "${habit.name}" 습관으로 더 활기찬 하루를 만들어가고 있어요!`,
+                productivity: `⚡ "${habit.name}"으로 생산성이 높아지고 있어요! 효율적인 하루의 시작이에요!`,
+                learning: `📚 "${habit.name}"으로 꾸준히 성장하고 있어요! 지식은 복리처럼 쌓여갑니다!`,
+                mindfulness: `🧘‍♀️ "${habit.name}"으로 마음의 평화를 찾고 계시네요! 내면의 성장을 느끼시나요?`,
+                social: `🤝 "${habit.name}"으로 더 풍부한 인간관계를 만들어가고 있어요!`,
+                other: `✨ "${habit.name}" 습관이 당신만의 특별한 변화를 만들고 있어요!`
+            };
+            
+            return categoryMessages[habit.category] || MOTIVATION_MESSAGES[Math.floor(Math.random() * MOTIVATION_MESSAGES.length)];
         }
 
         // 습관 삭제
@@ -674,52 +750,245 @@
             `).join('');
         }
 
-        // 인사이트 생성 (간단한 규칙 기반)
+        // 고도화된 AI 인사이트 생성
         function generateInsights() {
             const insights = [];
             
-            if (habits.length > 0) {
-                // 전체 성공률 계산
-                const totalStats = habits.map(habit => getHabitStats(habit.id));
-                const avgSuccessRate = totalStats.reduce((sum, stats) => sum + stats.weeklySuccessRate, 0) / totalStats.length;
+            if (habits.length === 0) return insights;
+            
+            const totalStats = habits.map(habit => getHabitStats(habit.id));
+            const avgSuccessRate = totalStats.reduce((sum, stats) => sum + stats.weeklySuccessRate, 0) / totalStats.length;
+            
+            // 1. 성과 분석
+            insights.push(...analyzePerformance(avgSuccessRate, totalStats));
+            
+            // 2. 패턴 분석 (시간대, 요일별)
+            insights.push(...analyzeTimePatterns());
+            
+            // 3. 습관 상관관계 분석
+            insights.push(...analyzeHabitCorrelations());
+            
+            // 4. 개인화된 추천
+            insights.push(...generatePersonalizedRecommendations());
+            
+            // 5. 동기부여 메시지
+            insights.push(...generateMotivationalInsights());
+            
+            // 최대 4개로 제한하고 중요도 순으로 정렬
+            return insights.sort((a, b) => b.priority - a.priority).slice(0, 4);
+        }
+
+        // 성과 분석
+        function analyzePerformance(avgSuccessRate, totalStats) {
+            const insights = [];
+            
+            if (avgSuccessRate > 0.8) {
+                insights.push({
+                    title: "🎯 마스터 레벨 달성!",
+                    description: `평균 성공률 ${Math.round(avgSuccessRate * 100)}%! 당신은 진정한 습관 마스터입니다.`,
+                    priority: 10,
+                    type: "achievement"
+                });
+            } else if (avgSuccessRate > 0.6) {
+                insights.push({
+                    title: "🚀 훌륭한 진전!",
+                    description: `평균 성공률 ${Math.round(avgSuccessRate * 100)}%로 꾸준히 성장하고 있어요. 이 속도라면 곧 마스터 레벨이에요!`,
+                    priority: 8,
+                    type: "progress"
+                });
+            } else if (avgSuccessRate < 0.3) {
+                const easiestHabit = habits.reduce((min, habit) => habit.difficulty < min.difficulty ? habit : min, habits[0]);
+                insights.push({
+                    title: "💡 전략 재조정 제안",
+                    description: `현재 성공률이 낮아요. "${easiestHabit.name}" 같은 쉬운 습관부터 집중해보세요.`,
+                    priority: 9,
+                    type: "strategy"
+                });
+            }
+            
+            // 연속 성공 분석
+            const maxStreak = Math.max(...totalStats.map(stats => stats.currentStreak));
+            if (maxStreak >= 21) {
+                insights.push({
+                    title: "🏆 21일 법칙 돌파!",
+                    description: `${maxStreak}일 연속 성공으로 습관이 완전히 자리잡았어요. 이제 무의식적으로 실행하게 될 거예요!`,
+                    priority: 10,
+                    type: "milestone"
+                });
+            } else if (maxStreak >= 7) {
+                insights.push({
+                    title: "🔥 연속 성공 중!",
+                    description: `${maxStreak}일 연속! 습관 형성의 중요한 단계를 지나고 있어요. 21일까지 ${21 - maxStreak}일 남았어요!`,
+                    priority: 7,
+                    type: "streak"
+                });
+            }
+            
+            return insights;
+        }
+
+        // 시간대 및 요일별 패턴 분석
+        function analyzeTimePatterns() {
+            const insights = [];
+            const today = new Date();
+            const weekDays = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+            
+            // 요일별 성공률 분석
+            const daySuccessRates = {};
+            
+            for (let i = 0; i < 7; i++) {
+                const dayEntries = habitEntries.filter(entry => {
+                    const entryDate = new Date(entry.date);
+                    return entryDate.getDay() === i;
+                });
                 
-                if (avgSuccessRate > 0.7) {
-                    insights.push({
-                        title: "훌륭한 성과!",
-                        description: `이번 주 평균 성공률이 ${Math.round(avgSuccessRate * 100)}%입니다. 정말 대단해요!`
-                    });
-                } else if (avgSuccessRate < 0.3) {
-                    insights.push({
-                        title: "개선이 필요해요",
-                        description: "습관의 난이도를 낮추거나, 더 작은 단위로 시작해보세요."
-                    });
-                }
-                
-                // 연속 성공 분석
-                const maxStreak = Math.max(...totalStats.map(stats => stats.currentStreak));
-                if (maxStreak >= 7) {
-                    insights.push({
-                        title: "연속 성공 달성!",
-                        description: `${maxStreak}일 연속 성공! 이 습관이 완전히 자리잡고 있어요.`
-                    });
-                }
-                
-                // 카테고리 분석
-                const categories = [...new Set(habits.map(habit => habit.category))];
-                if (categories.length > 2) {
-                    insights.push({
-                        title: "다양한 영역의 성장",
-                        description: `${categories.length}가지 카테고리의 습관을 관리하고 있어요. 균형잡힌 성장이에요!`
-                    });
+                if (dayEntries.length > 0) {
+                    daySuccessRates[i] = dayEntries.filter(entry => entry.completed).length / dayEntries.length;
                 }
             }
             
-            // 기본 팁 추가
-            if (insights.length < 2) {
-                const randomTip = AI_INSIGHTS[Math.floor(Math.random() * AI_INSIGHTS.length)];
+            const bestDay = Object.keys(daySuccessRates).reduce((a, b) => 
+                daySuccessRates[a] > daySuccessRates[b] ? a : b);
+            const worstDay = Object.keys(daySuccessRates).reduce((a, b) => 
+                daySuccessRates[a] < daySuccessRates[b] ? a : b);
+            
+            if (Object.keys(daySuccessRates).length > 0 && daySuccessRates[bestDay] - daySuccessRates[worstDay] > 0.3) {
                 insights.push({
-                    title: "AI 팁",
-                    description: randomTip
+                    title: "📅 요일별 패턴 발견",
+                    description: `${weekDays[bestDay]}에 가장 성공률이 높고, ${weekDays[worstDay]}에 가장 낮아요. ${weekDays[worstDay]} 계획을 세워보세요.`,
+                    priority: 6,
+                    type: "pattern"
+                });
+            }
+            
+            return insights;
+        }
+
+        // 습관 상관관계 분석
+        function analyzeHabitCorrelations() {
+            const insights = [];
+            
+            if (habits.length < 2) return insights;
+            
+            // 같은 날 완료된 습관들의 상관관계 분석
+            const sameDayCompletions = {};
+            const allDates = [...new Set(habitEntries.map(entry => entry.date))];
+            
+            allDates.forEach(date => {
+                const dayEntries = habitEntries.filter(entry => entry.date === date && entry.completed);
+                const completedHabits = dayEntries.map(entry => entry.habitId);
+                
+                if (completedHabits.length > 1) {
+                    completedHabits.forEach(habitId1 => {
+                        completedHabits.forEach(habitId2 => {
+                            if (habitId1 !== habitId2) {
+                                const key = [habitId1, habitId2].sort().join('-');
+                                sameDayCompletions[key] = (sameDayCompletions[key] || 0) + 1;
+                            }
+                        });
+                    });
+                }
+            });
+            
+            // 가장 높은 상관관계 찾기
+            const maxCorrelation = Math.max(...Object.values(sameDayCompletions));
+            if (maxCorrelation >= 5) {
+                const bestPair = Object.keys(sameDayCompletions).find(key => sameDayCompletions[key] === maxCorrelation);
+                const [habit1Id, habit2Id] = bestPair.split('-');
+                const habit1Name = habits.find(h => h.id === habit1Id)?.name;
+                const habit2Name = habits.find(h => h.id === habit2Id)?.name;
+                
+                insights.push({
+                    title: "🔗 습관 시너지 발견",
+                    description: `"${habit1Name}"와 "${habit2Name}"을 같은 날 실행할 때 성공률이 높아요. 함께 묶어서 실행해보세요!`,
+                    priority: 5,
+                    type: "synergy"
+                });
+            }
+            
+            return insights;
+        }
+
+        // 개인화된 추천
+        function generatePersonalizedRecommendations() {
+            const insights = [];
+            
+            // 난이도 조정 추천
+            const strugglingHabits = habits.filter(habit => {
+                const stats = getHabitStats(habit.id);
+                return stats.weeklySuccessRate < 0.4 && habit.difficulty > 2;
+            });
+            
+            if (strugglingHabits.length > 0) {
+                const habitName = strugglingHabits[0].name;
+                insights.push({
+                    title: "⚡ 난이도 조정 제안",
+                    description: `"${habitName}"의 성공률이 낮아요. 더 작은 단위로 쪼개거나 난이도를 낮춰보는 건 어떨까요?`,
+                    priority: 8,
+                    type: "adjustment"
+                });
+            }
+            
+            // 새로운 습관 추천 (카테고리 기반)
+            const currentCategories = [...new Set(habits.map(habit => habit.category))];
+            const missingCategories = ['health', 'productivity', 'learning', 'mindfulness']
+                .filter(cat => !currentCategories.includes(cat));
+                
+            if (missingCategories.length > 0 && habits.length > 0) {
+                const categoryNames = {
+                    health: '건강',
+                    productivity: '생산성', 
+                    learning: '학습',
+                    mindfulness: '마음챙김'
+                };
+                
+                const suggestedCategory = missingCategories[0];
+                insights.push({
+                    title: "🌱 새로운 영역 도전",
+                    description: `${categoryNames[suggestedCategory]} 카테고리의 습관을 추가하면 더 균형잡힌 성장을 할 수 있어요!`,
+                    priority: 4,
+                    type: "expansion"
+                });
+            }
+            
+            return insights;
+        }
+
+        // 동기부여 메시지
+        function generateMotivationalInsights() {
+            const insights = [];
+            
+            // 기분과 성공률의 상관관계
+            const moodEntries = habitEntries.filter(entry => entry.mood);
+            if (moodEntries.length > 10) {
+                const highMoodSuccess = moodEntries.filter(entry => entry.mood >= 4 && entry.completed).length;
+                const lowMoodSuccess = moodEntries.filter(entry => entry.mood <= 2 && entry.completed).length;
+                const highMoodTotal = moodEntries.filter(entry => entry.mood >= 4).length;
+                const lowMoodTotal = moodEntries.filter(entry => entry.mood <= 2).length;
+                
+                if (highMoodTotal > 0 && lowMoodTotal > 0) {
+                    const highMoodRate = highMoodSuccess / highMoodTotal;
+                    const lowMoodRate = lowMoodSuccess / lowMoodTotal;
+                    
+                    if (highMoodRate > lowMoodRate + 0.2) {
+                        insights.push({
+                            title: "😊 기분과 성공의 상관관계",
+                            description: `기분이 좋은 날의 성공률이 ${Math.round((highMoodRate - lowMoodRate) * 100)}% 더 높아요. 먼저 기분을 좋게 만드는 활동을 해보세요!`,
+                            priority: 6,
+                            type: "mood"
+                        });
+                    }
+                }
+            }
+            
+            // 총 성취도 계산
+            const totalEntries = habitEntries.filter(entry => entry.completed).length;
+            if (totalEntries > 50) {
+                insights.push({
+                    title: "🎉 누적 성취도",
+                    description: `지금까지 총 ${totalEntries}번의 습관을 완료했어요! 작은 실천들이 모여 큰 변화를 만들고 있습니다.`,
+                    priority: 5,
+                    type: "achievement"
                 });
             }
             
